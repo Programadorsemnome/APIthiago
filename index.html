@@ -1,0 +1,99 @@
+<script> 
+    const apiKey = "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";  
+
+    const chatMessages = document.getElementById('chat-messages'); 
+    const chatForm = document.getElementById('chat-form'); 
+    const userInput = document.getElementById('user-input'); 
+    const sendBtn = document.getElementById('send-btn'); 
+    const errorBox = document.getElementById('error-box'); 
+
+    const systemPrompt = "Você é a IA do 3DS. Responda de forma curta, educada e apenas em Português. Não mencione ser de outra empresa."; 
+
+    function addMessage(text, isUser = false) { 
+        const div = document.createElement('div'); 
+        div.className = `flex ${isUser ? 'justify-end' : 'justify-start'}`; 
+        const innerDiv = document.createElement('div'); 
+        innerDiv.className = `max-w-[85%] p-4 rounded-2xl shadow-sm ${ 
+            isUser ? 'bg-indigo-600 text-white rounded-tr-none' : 'bg-white text-slate-700 rounded-tl-none border border-slate-100' 
+        }`; 
+        innerDiv.innerHTML = `<p class="whitespace-pre-wrap">${text}</p>`; 
+        div.appendChild(innerDiv); 
+        chatMessages.appendChild(div); 
+        chatMessages.scrollTop = chatMessages.scrollHeight; 
+    } 
+
+    function showLoading() { 
+        const div = document.createElement('div'); 
+        div.id = 'loading-indicator'; 
+        div.className = 'flex justify-start'; 
+        div.innerHTML = `<div class="bg-white p-4 rounded-2xl rounded-tl-none shadow-sm border border-slate-100 text-slate-400"><div class="typing-dots flex gap-1"><span>●</span><span>●</span><span>●</span></div></div>`; 
+        chatMessages.appendChild(div); 
+        chatMessages.scrollTop = chatMessages.scrollHeight; 
+    } 
+
+    function removeLoading() { 
+        const loader = document.getElementById('loading-indicator'); 
+        if (loader) loader.remove(); 
+    } 
+
+    async function callAI(userText) { 
+        const url = "https://api.groq.com/openai/v1/chat/completions"; 
+        
+        try { 
+            const response = await fetch(url, { 
+                method: 'POST', 
+                headers: {  
+                    'Content-Type': 'application/json', 
+                    'Authorization': `Bearer ${apiKey}` 
+                }, 
+                body: JSON.stringify({ 
+                    model: "llama-3.3-70b-versatile", 
+                    messages: [ 
+                        { role: "system", content: systemPrompt }, 
+                        { role: "user", content: userText } 
+                    ], 
+                    temperature: 0.7 
+                }) 
+            }); 
+
+            const data = await response.json(); 
+
+            if (!response.ok) { 
+                throw new Error(data.error?.message || 'Erro na conexão com a Groq'); 
+            } 
+
+            return data.choices[0].message.content || "Sem resposta."; 
+        } catch (error) { 
+            console.error("Erro completo:", error); 
+            throw error; 
+        } 
+    } 
+
+    chatForm.addEventListener('submit', async (e) => { 
+        e.preventDefault(); 
+        const text = userInput.value.trim(); 
+        if (!text) return; 
+
+        errorBox.classList.add('hidden'); 
+        userInput.value = ''; 
+        userInput.disabled = true; 
+        sendBtn.disabled = true; 
+
+        addMessage(text, true); 
+        showLoading(); 
+
+        try { 
+            const aiResponse = await callAI(text); 
+            removeLoading(); 
+            addMessage(aiResponse, false); 
+        } catch (error) { 
+            removeLoading(); 
+            errorBox.textContent = "Erro: " + error.message; 
+            errorBox.classList.remove('hidden'); 
+        } finally { 
+            userInput.disabled = false; 
+            sendBtn.disabled = false; 
+            userInput.focus(); 
+        } 
+    }); 
+</script>
